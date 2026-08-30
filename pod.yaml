@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: abc-technologies-pod
+  labels:
+    app: abc-technologies-standalone
+spec:
+  containers:
+    - name: abc-technologies
+      image: arshan42dev/abc-technologies:1.0
+      ports:
+        - containerPort: 8080
+      resources:
+        requests:
+          memory: "128Mi"
+          cpu: "100m"
+        limits:
+          memory: "256Mi"
+          cpu: "250m"

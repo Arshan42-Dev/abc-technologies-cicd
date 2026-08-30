@@ -1,0 +1,66 @@
+---
+# deploy-docker.yml
+# Pulls the ABC Technologies Docker image from Docker Hub and runs it as a container
+
+- name: Deploy ABC Technologies app via Docker
+  hosts: local
+  become: true
+
+  vars:
+    docker_image: "arshan42dev/abc-technologies:1.0"
+    container_name: "abc-app"
+    host_port: 8081
+    container_port: 8080
+
+  tasks:
+    - name: Ensure Docker is installed
+      apt:
+        name: docker.io
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is running
+      service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Install Python Docker SDK (needed by Ansible's docker_container module)
+      pip:
+        name: docker
+        executable: pip3
+        extra_args: --break-system-packages
+
+    - name: Remove existing container if present (idempotent redeploy)
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        state: absent
+      ignore_errors: true
+
+    - name: Pull the latest image from Docker Hub
+      community.docker.docker_image:
+        name: "{{ docker_image }}"
+        source: pull
+
+    - name: Run the ABC Technologies container
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ docker_image }}"
+        state: started
+        restart_policy: always
+        ports:
+          - "{{ host_port }}:{{ container_port }}"
+
+    - name: Wait a few seconds for Tomcat to start
+      pause:
+        seconds: 15
+
+    - name: Confirm the app is responding
+      uri:
+        url: "http://localhost:{{ host_port }}/"
+        status_code: 200
+      register: result
+
+    - name: Print result
+      debug:
+        msg: "App is up and responding with status {{ result.status }}"
