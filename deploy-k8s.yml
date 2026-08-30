@@ -1,0 +1,58 @@
+---
+# deploy-k8s.yml
+# Applies the Kubernetes manifests for the ABC Technologies app using kubectl
+
+- name: Deploy ABC Technologies to Kubernetes
+  hosts: local
+  become: true
+
+  vars:
+    manifests_dir: "/home/ubuntu/k8s-manifests"
+    kubectl_cmd: "k3s kubectl"
+
+  tasks:
+    - name: Apply Deployment manifest
+      command: "{{ kubectl_cmd }} apply -f {{ manifests_dir }}/deployment.yaml --validate=false"
+      register: deploy_result
+      changed_when: "'unchanged' not in deploy_result.stdout"
+      retries: 3
+      delay: 10
+      until: deploy_result.rc == 0
+
+    - name: Apply Service manifest
+      command: "{{ kubectl_cmd }} apply -f {{ manifests_dir }}/service.yaml --validate=false"
+      register: svc_result
+      changed_when: "'unchanged' not in svc_result.stdout"
+      retries: 3
+      delay: 10
+      until: svc_result.rc == 0
+
+    - name: Apply standalone Pod manifest
+      command: "{{ kubectl_cmd }} apply -f {{ manifests_dir }}/pod.yaml --validate=false"
+      register: pod_result
+      changed_when: "'unchanged' not in pod_result.stdout"
+      retries: 3
+      delay: 10
+      until: pod_result.rc == 0
+
+    - name: Give the deployment a moment to schedule and start
+      pause:
+        seconds: 20
+
+    - name: Get current pod status
+      command: "{{ kubectl_cmd }} get pods -o wide"
+      register: pods_status
+      changed_when: false
+
+    - name: Display pod status
+      debug:
+        var: pods_status.stdout_lines
+
+    - name: Get service details
+      command: "{{ kubectl_cmd }} get svc abc-technologies-service"
+      register: svc_status
+      changed_when: false
+
+    - name: Display service status
+      debug:
+        var: svc_status.stdout_lines
